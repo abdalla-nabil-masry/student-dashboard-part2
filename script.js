@@ -16,6 +16,25 @@ const filterButtons = document.querySelectorAll(".filter-btn");
 const clockEl = document.getElementById("clock");
 const offlineBanner = document.getElementById("offline-banner");
 
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed === null ? fallback : parsed;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveJSON(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (error) {
+    console.warn("Could not save", key, error);
+  }
+}
+
 function applyTheme(nextTheme) {
   const validTheme = nextTheme === "dark" ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", validTheme);
@@ -100,30 +119,40 @@ forgetNameBtn.addEventListener("click", () => {
   renderGreeting();
 });
 
-function loadJSON(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw === null) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed === null ? fallback : parsed;
-  } catch {
-    return fallback;
-  }
-}
-
-function saveJSON(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (error) {
-    console.warn("Could not save", key, error);
-  }
-}
-
 const loadedTasks = loadJSON(TASKS_KEY, []);
 let tasks = Array.isArray(loadedTasks) ? loadedTasks : [];
 
+function getInitialFilter() {
+  const params = new URLSearchParams(location.search);
+  const rawFilter = params.get("filter") ?? "all";
+  return FILTERS.includes(rawFilter) ? rawFilter : "all";
+}
+
+let filter = getInitialFilter();
+
+function updateFilterButtons() {
+  filterButtons.forEach((button) => {
+    const isActive = button.dataset.filter === filter;
+    button.classList.toggle("active", isActive);
+    button.setAttribute("aria-pressed", String(isActive));
+  });
+}
+
+function getVisibleTasks() {
+  if (filter === "pending") {
+    return tasks.filter((task) => !task.done);
+  }
+  if (filter === "done") {
+    return tasks.filter((task) => task.done);
+  }
+  return tasks;
+}
+
 function renderTasks() {
-  const items = tasks.map((task) => {
+  updateFilterButtons();
+  const visibleTasks = getVisibleTasks();
+
+  const items = visibleTasks.map((task) => {
     const li = document.createElement("li");
     li.className = task.done ? "task-item done" : "task-item";
 
@@ -155,6 +184,9 @@ function renderTasks() {
 
   if (tasks.length === 0) {
     emptyMessage.textContent = "No tasks yet.";
+    emptyMessage.hidden = false;
+  } else if (visibleTasks.length === 0) {
+    emptyMessage.textContent = "No tasks in this view.";
     emptyMessage.hidden = false;
   } else {
     emptyMessage.textContent = "";
@@ -191,10 +223,24 @@ function deleteTask(id) {
   renderTasks();
 }
 
+function setFilter(nextFilter) {
+  filter = FILTERS.includes(nextFilter) ? nextFilter : "all";
+  const params = new URLSearchParams(location.search);
+  params.set("filter", filter);
+  history.replaceState(null, "", `?${params.toString()}`);
+  renderTasks();
+}
+
 taskForm.addEventListener("submit", (event) => {
   event.preventDefault();
   addTask(taskInput.value);
   taskInput.value = "";
+});
+
+filterButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    setFilter(button.dataset.filter);
+  });
 });
 
 renderTasks();
