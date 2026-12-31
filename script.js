@@ -99,3 +99,102 @@ forgetNameBtn.addEventListener("click", () => {
 
   renderGreeting();
 });
+
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed === null ? fallback : parsed;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveJSON(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (error) {
+    console.warn("Could not save", key, error);
+  }
+}
+
+const loadedTasks = loadJSON(TASKS_KEY, []);
+let tasks = Array.isArray(loadedTasks) ? loadedTasks : [];
+
+function renderTasks() {
+  const items = tasks.map((task) => {
+    const li = document.createElement("li");
+    li.className = task.done ? "task-item done" : "task-item";
+
+    const label = document.createElement("label");
+    label.className = "task-label";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = Boolean(task.done);
+    checkbox.addEventListener("change", () => toggleTask(task.id));
+
+    const span = document.createElement("span");
+    span.className = "task-text";
+    span.textContent = String(task.text);
+
+    label.append(checkbox, span);
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "btn btn-danger task-delete";
+    deleteBtn.textContent = "Delete";
+    deleteBtn.addEventListener("click", () => deleteTask(task.id));
+
+    li.append(label, deleteBtn);
+    return li;
+  });
+
+  taskList.replaceChildren(...items);
+
+  if (tasks.length === 0) {
+    emptyMessage.textContent = "No tasks yet.";
+    emptyMessage.hidden = false;
+  } else {
+    emptyMessage.textContent = "";
+    emptyMessage.hidden = true;
+  }
+}
+
+function addTask(rawText) {
+  const text = rawText.trim();
+  if (!text) return;
+
+  const newTask = {
+    id: Date.now(),
+    text,
+    done: false,
+  };
+
+  tasks = [...tasks, newTask];
+  saveJSON(TASKS_KEY, tasks);
+  renderTasks();
+}
+
+function toggleTask(id) {
+  tasks = tasks.map((task) =>
+    task.id === id ? { ...task, done: !task.done } : task
+  );
+  saveJSON(TASKS_KEY, tasks);
+  renderTasks();
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter((task) => task.id !== id);
+  saveJSON(TASKS_KEY, tasks);
+  renderTasks();
+}
+
+taskForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  addTask(taskInput.value);
+  taskInput.value = "";
+});
+
+renderTasks();
