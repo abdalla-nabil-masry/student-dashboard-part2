@@ -52,3 +52,50 @@ themeToggle.addEventListener("click", () => {
   applyTheme(theme);
   saveTheme(theme);
 });
+
+function getSavedName() {
+  try {
+    const raw = localStorage.getItem(NAME_KEY);
+    return raw ? raw.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+function renderGreeting() {
+  const savedName = getSavedName();
+  greetingEl.textContent = savedName
+    ? `Welcome back, ${savedName}!`
+    : "Welcome, student!";
+}
+
+renderGreeting();
+
+nameForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const trimmedName = nameInput.value.trim();
+  if (!trimmedName) return;
+
+  try {
+    localStorage.setItem(NAME_KEY, trimmedName);
+  } catch (error) {
+    console.warn("Could not save", NAME_KEY, error);
+  }
+
+  nameInput.value = "";
+  renderGreeting();
+});
+
+forgetNameBtn.addEventListener("click", () => {
+  if (!getSavedName()) return;
+  const confirmed = confirm("Forget your saved name?");
+  if (!confirmed) return;
+
+  try {
+    localStorage.removeItem(NAME_KEY);
+  } catch (error) {
+    console.warn("Could not remove", NAME_KEY, error);
+  }
+
+  renderGreeting();
+});
