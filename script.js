@@ -244,3 +244,27 @@ filterButtons.forEach((button) => {
 });
 
 renderTasks();
+
+let clockId = null;
+
+function tick() {
+  clockEl.textContent = new Date().toLocaleTimeString();
+}
+
+function startClock() {
+  if (clockId !== null) {
+    clearInterval(clockId);
+  }
+  tick();
+  clockId = setInterval(tick, 1000);
+}
+
+startClock();
+
+function showStatus() {
+  offlineBanner.hidden = navigator.onLine;
+}
+
+window.addEventListener("online", showStatus);
+window.addEventListener("offline", showStatus);
+showStatus();
